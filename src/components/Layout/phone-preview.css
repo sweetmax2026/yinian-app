@@ -1,0 +1,67 @@
+.preview-layout[data-mode="desktop"] .app-layout { --inset-top: max(75px, calc(var(--safe-top) + 16px)); }
+.preview-toolbar {
+  position: fixed;
+  z-index: 30;
+  inset: 13px auto auto 50%;
+  display: flex;
+  gap: 4px;
+  align-items: stretch;
+  transform: translateX(-50%);
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-raised);
+}
+.preview-toolbar button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  padding: 7px 13px;
+  min-height: 32px;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-control);
+}
+.preview-toolbar button[aria-pressed="true"] {
+  background: var(--bg-subtle);
+  color: var(--text-strong);
+  font-weight: 650;
+}
+.preview-toolbar small { font-size: var(--font-size-note); }
+.phone-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100dvh;
+  padding-block: 62px 16px;
+  background: radial-gradient(ellipse at 50% 36%, #f4f0e7 5%, transparent 66%), #e7e3d9;
+}
+.phone-scaled-space { position: relative; }
+.phone-device {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: top left;
+  display: grid;
+  place-items: center;
+  border-radius: 53px;
+  background: #252623;
+  box-shadow: inset 0 0 0 1px #69665e, inset 0 0 0 4px #1a1a18, 0 18px 38px #342c2538;
+}
+.phone-screen { position: relative; overflow: hidden; isolation: isolate; border-radius: 44px; background: #f7f5f0; }
+.phone-screen iframe { display: block; width: 100%; height: 100%; border: 0; }
+.phone-status {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 47px;
+  padding: 0 26px;
+  pointer-events: none;
+  font-size: var(--font-size-control);
+  line-height: 1;
+}
+.phone-status-icons { display: flex; align-items: center; gap: 4px; }
+.phone-island { position: absolute; width: 102px; height: 27px; top: 9px; left: 50%; transform: translateX(-50%); border-radius: 99px; background: #131412; }
+.phone-home-indicator { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 131px; height: 5px; border-radius: 99px; background: currentColor; pointer-events: none; }

@@ -3,7 +3,8 @@ import type { SoundMode } from '../types';
 export const AMBIENT_GLOW_EVENT = 'yinian:ambient-glow';
 const audioUrl = `${import.meta.env.BASE_URL}audio/muyu.mp3`;
 const defaultRate = 0.86;
-const defaultVolume = 0.85;
+const referenceVolume = 0.85;
+let masterVolume = referenceVolume;
 
 interface StrikeOptions {
   volume?: number;
@@ -72,6 +73,10 @@ export function setAudioMode(next: SoundMode) {
   stopAudioPlayback();
 }
 
+export function setAudioVolume(volume: number) {
+  masterVolume = Math.max(.2, Math.min(1, volume));
+}
+
 export function stopAudioPlayback() {
   playbackGeneration++;
   cancelAwakenDoubleStrike();
@@ -128,7 +133,7 @@ export async function playStrike(options: StrikeOptions = {}): Promise<StrikeRes
   }
   void initialize();
   const generation = playbackGeneration;
-  const volume = Number.isFinite(options.volume) ? Math.min(1, Math.max(0, options.volume!)) : defaultVolume;
+  const volume = Number.isFinite(options.volume) ? Math.min(1, Math.max(0, options.volume! * masterVolume / referenceVolume)) : masterVolume;
   const rate = Number.isFinite(options.rate) ? Math.min(2, Math.max(0.5, options.rate!)) : defaultRate;
   if (context && buffer) {
     if (context.state !== 'running' && resume) {

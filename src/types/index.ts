@@ -19,7 +19,7 @@ export interface ScriptureSection {
 
 export interface PracticeLog {
   id?: number;
-  type: 'reading' | 'meditation' | 'crack' | 'boredom_observe' | 'reflection' | 'pureday_close';
+  type: 'reading' | 'meditation' | 'crack' | 'boredom_observe' | 'reflection' | 'pureday_close' | 'pureday_vow';
   timestamp: number;
   dateKey: string;
   payload: Record<string, unknown>;
@@ -32,5 +32,13 @@ export interface ReadingNote {
   paragraphIndex: number;
   quote: string;
   note?: string;
+  highlighted?: boolean;
   createdAt: number;
+}
+
+export interface ScriptureProgress {
+  scriptureId: string;
+  active: boolean;
+  completed: string[];
+  lastReadAt?: number;
 }

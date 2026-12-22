@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Icon } from './Icon';
 
 export function BottomSheet({ titleId, className, onDismiss, children }: {
   titleId: string;
@@ -32,5 +33,19 @@ export function BottomSheet({ titleId, className, onDismiss, children }: {
       }}>
       {children}
     </dialog>
+  );
+}
+
+export function SheetHeading({ id, children, closeLabel, onClose }: {
+  id: string;
+  children: ReactNode;
+  closeLabel: string;
+  onClose: () => void;
+}) {
+  return (
+    <header className="sheet-heading">
+      <h2 id={id} data-sheet-focus tabIndex={-1}>{children}</h2>
+      <button type="button" className="icon-button" aria-label={closeLabel} onClick={onClose}><Icon name="close" /></button>
+    </header>
   );
 }

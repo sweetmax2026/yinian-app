@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="paper" x2="0.9" y2="1">
+      <stop stop-color="#fcf9f1"/>
+      <stop offset="1" stop-color="#e9dfc9"/>
+    </linearGradient>
+    <radialGradient id="light" cx=".34" cy=".27" r=".65">
+      <stop stop-color="#fffdf5"/>
+      <stop offset="1" stop-color="#fffdf5" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="petal" x2="0" y2="1">
+      <stop stop-color="#a97551" stop-opacity=".62"/>
+      <stop offset="1" stop-color="#d8b294" stop-opacity=".34"/>
+    </linearGradient>
+    <path id="leaf" d="M256 254c-49-20-69-57-51-88 20-34 61-37 89-15 32 26 20 77-38 103Z"/>
+  </defs>
+  <path fill="url(#paper)" d="M0 0h512v512H0z"/>
+  <path fill="url(#light)" d="M0 0h512v512H0z"/>
+  <circle cx="256" cy="256" r="185" fill="none" stroke="#ad815d" stroke-opacity=".36" stroke-width="1.5"/>
+  <circle cx="256" cy="256" r="173" fill="none" stroke="#ad815d" stroke-opacity=".58" stroke-width="2.5"/>
+  <g transform="translate(0 -8)" style="mix-blend-mode:multiply">
+    <use href="#leaf" fill="url(#petal)"/>
+    <use href="#leaf" fill="#afbb9e" fill-opacity=".65" transform="rotate(60 256 254)"/>
+    <use href="#leaf" fill="url(#petal)" transform="rotate(120 256 254)"/>
+    <use href="#leaf" fill="#afbb9e" fill-opacity=".65" transform="rotate(180 256 254)"/>
+    <use href="#leaf" fill="url(#petal)" transform="rotate(240 256 254)"/>
+    <use href="#leaf" fill="#afbb9e" fill-opacity=".65" transform="rotate(300 256 254)"/>
+  </g>
+  <circle cx="256" cy="246" r="12" fill="#fcf4e2"/>
+  <circle cx="256" cy="246" r="6" fill="#98623d"/>
+  <path d="M228 385q28 3 56 0" fill="none" stroke="#98623d" stroke-width="4" stroke-linecap="round"/>
+</svg>

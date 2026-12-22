@@ -2,16 +2,18 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } fro
 import { AmbientGlow } from './components/AmbientGlow';
 import { AppLayout, tabs } from './components/Layout/AppLayout';
 import { MeditationModal } from './components/MeditationModal';
-import { preloadAudio, setAudioMode, unlockAudio } from './core/audioEngine';
+import { preloadAudio, setAudioMode, setAudioVolume, unlockAudio } from './core/audioEngine';
+import { db } from './core/db';
 import { getDayInfo } from './core/lunar';
+import { loadCatalog, nextActiveBook } from './core/scriptures';
 import { NowPage } from './pages/NowPage';
-import { PureDayPage } from './pages/PureDayPage';
 import { ScripturePage } from './pages/ScripturePage';
 import { TracePage } from './pages/TracePage';
 import { useSettings } from './store/settings';
-import type { MeditationMinutes, Tab } from './types';
+import type { MeditationMinutes, ScriptureSection, Tab } from './types';
 
 const ReaderPage = lazy(() => import('./pages/ReaderPage'));
+const PureDayPage = lazy(() => import('./pages/PureDayPage'));
 
 function readTab(): Tab {
   const hash = location.hash.slice(1);
@@ -21,13 +23,13 @@ function readTab(): Tab {
 export function App() {
   const [tab, setTab] = useState(readTab);
   const [currentDate, setCurrentDate] = useState(() => new Date());
-  const [meditation, setMeditation] = useState<{ minutes: MeditationMinutes; awake: boolean }>();
+  const [meditation, setMeditation] = useState<{ minutes: MeditationMinutes; awake: boolean; practice?: ScriptureSection['microPractice'] }>();
   const [reader, setReader] = useState<string>();
   const [eveningReflection, setEveningReflection] = useState(false);
   const [restoreFocus, setRestoreFocus] = useState(false);
   const settings = useSettings();
   const { soundMode, theme } = settings;
-  const day = getDayInfo(currentDate);
+  const day = getDayInfo(currentDate, settings.purePresets, settings.pureDates);
   const activeTheme = meditation ? (meditation.awake ? 'meditation-awaken' : 'meditation') : theme;
 
   useEffect(() => {
@@ -46,6 +48,7 @@ export function App() {
   }, []);
 
   useEffect(() => { setAudioMode(soundMode); }, [soundMode]);
+  useEffect(() => { setAudioVolume(settings.volume); }, [settings.volume]);
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = activeTheme;
@@ -100,23 +103,47 @@ export function App() {
     setRestoreFocus(true);
   }
 
+  const reflectionOpened = useCallback(() => setEveningReflection(false), []);
+
+  async function resumeFromPureDay() {
+    try {
+      const [books, progress] = await Promise.all([loadCatalog(), db.scriptureProgress.toArray()]);
+      if (readTab() !== 'pureday') return;
+      const book = nextActiveBook(books, progress);
+      if (book) { setReader(book.id); return; }
+    } catch {
+      if (readTab() !== 'pureday') return;
+    }
+    location.hash = 'scripture';
+  }
+
   return (
     <>
       <AppLayout tab={tab} immersive={Boolean(meditation || reader)}>
-        {meditation ? (
-          <MeditationModal minutes={meditation.minutes} method={settings.method} soundMode={settings.soundMode}
-            speed={settings.debugFast ? 5 : 1} returnLabel={tab === 'scripture' ? '回到经卷' : '回到当下'}
+        {meditation && (
+          <MeditationModal minutes={meditation.minutes} method={meditation.practice?.recommendedMethod ?? settings.method}
+            openingPrompt={meditation.practice?.prompt} soundMode={settings.soundMode}
+            speed={settings.debugFast ? 5 : 1} returnLabel={reader ? '回到阅读' : tab === 'scripture' ? '回到经卷' : tab === 'pureday' ? '回到清净' : '回到当下'}
             onAwaken={awakenMeditation} onClose={closeMeditation} />
-        ) : reader ? (
-          <Suspense fallback={<p className="secondary-page" role="status">正在打开经文…</p>}>
-            <ReaderPage bookId={reader} onClose={() => setReader(undefined)} />
-          </Suspense>
-        ) : (
+        )}
+        {reader && (
+          <div hidden={Boolean(meditation)}>
+            <Suspense fallback={<p className="secondary-page" role="status">正在打开经文…</p>}>
+              <ReaderPage key={reader} bookId={reader} settings={settings} backLabel={tab === 'pureday' ? '返回清净' : '返回经卷'}
+                onClose={() => setReader(undefined)} onStop={() => { setReader(undefined); location.hash = 'now'; }}
+                onMeditate={(practice) => { unlockAudio(); setMeditation({ minutes: settings.minutes, awake: false, practice }); window.scrollTo(0, 0); }} />
+            </Suspense>
+          </div>
+        )}
+        {!meditation && !reader && (
           <>
             {tab === 'now' && <NowPage day={day} settings={settings} onStart={startMeditation} restoreFocus={restoreFocus} />}
-            {tab === 'scripture' && <ScripturePage settings={settings} onRead={setReader} onEveningPractice={startEveningPractice} eveningReflection={eveningReflection} />}
-            {tab === 'pureday' && <PureDayPage day={day} settings={settings} />}
-            {tab === 'trace' && <TracePage settings={settings} />}
+            {tab === 'scripture' && <ScripturePage settings={settings} onRead={setReader} onEveningPractice={startEveningPractice}
+              eveningReflection={eveningReflection} onReflectionOpened={reflectionOpened} />}
+            {tab === 'pureday' && <Suspense fallback={<p role="status">正在打开清净日…</p>}>
+              <PureDayPage date={currentDate} settings={settings} onRead={() => void resumeFromPureDay()} onMeditate={startMeditation} />
+            </Suspense>}
+            {tab === 'trace' && <TracePage settings={settings} today={day.dateKey} />}
           </>
         )}
       </AppLayout>

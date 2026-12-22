@@ -39,12 +39,8 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{html,js,css,svg,png,mp3}', 'data/scriptures/catalog.json'],
-          runtimeCaching: [{
-            urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/data\/scriptures\/[^/]+\.json$/.test(url.pathname),
-            handler: 'CacheFirst',
-            options: { cacheName: 'yinian-scriptures', cacheableResponse: { statuses: [200] } },
-          }],
+          clientsClaim: true,
+          globPatterns: ['**/*.{html,js,css,svg,png,mp3,woff2}', 'data/scriptures/*.json'],
         },
       }),
     ],

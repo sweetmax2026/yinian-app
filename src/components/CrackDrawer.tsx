@@ -8,11 +8,11 @@ import { Icon } from './Icon';
 const PrayerPanel = lazy(() => import('./PrayerPanel'));
 const countdown = 30;
 
-export function CrackDrawer({ dharmaName, onClose }: { dharmaName: string; onClose: () => void }) {
+export function CrackDrawer({ dharmaName, onClose, source }: { dharmaName: string; onClose: () => void; source?: 'evening' | 'pureday' }) {
   const [remaining, setRemaining] = useState(countdown);
   const [mood, setMood] = useState<Mood>();
   const [note, setNote] = useState('');
-  const [prayer, setPrayer] = useState<Prayer>();
+  const [prayer, setPrayer] = useState<Prayer | undefined>(source ? 'confession' : undefined);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -37,7 +37,7 @@ export function CrackDrawer({ dharmaName, onClose }: { dharmaName: string; onClo
 
   function dismiss() {
     if (busy.current) return;
-    if (inPrayer) setPrayer(undefined);
+    if (inPrayer && !source) setPrayer(undefined);
     else onClose();
   }
 
@@ -53,6 +53,7 @@ export function CrackDrawer({ dharmaName, onClose }: { dharmaName: string; onClo
         mood: mood ?? null,
         note: note.trim(),
         prayer: selected,
+        ...(source && { source }),
         ...(selected !== 'note' && { dharmaName }),
         ...(details && { confession: details }),
       });
@@ -72,11 +73,18 @@ export function CrackDrawer({ dharmaName, onClose }: { dharmaName: string; onClo
     <BottomSheet className={inPrayer ? 'crack-drawer prayer-dialog' : 'crack-drawer'} titleId="crack-title" onDismiss={dismiss}>
       <div className="sheet-content crack-flow">
         {!inPrayer && <div className="sheet-handle" aria-hidden="true" />}
-        <header className="sheet-heading">
+        <header className={inPrayer ? 'sheet-heading heading-with-back' : 'sheet-heading'}>
+          {inPrayer && (
+            <button type="button" className="icon-button" onClick={dismiss} disabled={saving} aria-label={source ? '返回修习' : '返回静观记录'}>
+              <Icon name="back" />
+            </button>
+          )}
           <h2 id="crack-title" ref={title} data-sheet-focus tabIndex={-1}>{saved ? '已存入心迹' : inPrayer ? '静心默念' : '30 秒静观裂缝'}</h2>
-          <button type="button" className="icon-button" onClick={dismiss} disabled={saving} aria-label={inPrayer ? '返回静观记录' : '关闭静观裂缝'}>
-            <Icon name={inPrayer ? 'arrow' : 'close'} className={inPrayer ? 'back-icon' : undefined} />
-          </button>
+          {!inPrayer && (
+            <button type="button" className="icon-button" onClick={dismiss} disabled={saving} aria-label="关闭静观裂缝">
+              <Icon name="close" />
+            </button>
+          )}
         </header>
         {saved ? (
           <div className="crack-feedback">

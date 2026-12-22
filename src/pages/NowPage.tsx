@@ -41,12 +41,10 @@ export function NowPage({ day, settings, onStart, restoreFocus }: {
     setAudioMessage('');
     setAudioMode(next);
     changeSoundMode(next);
-    if (next === 'muyu') {
-      unlockAudio();
-      const result = await playStrike();
-      if (result === 'unavailable') setAudioMessage('木鱼音频暂不可用');
-      if (result === 'blocked') setAudioMessage('浏览器拦截了播放，请再试一次');
-    }
+    if (next === 'muyu') unlockAudio();
+    const result = await playStrike();
+    if (result === 'unavailable') setAudioMessage('木鱼音频暂不可用');
+    if (result === 'blocked') setAudioMessage('浏览器拦截了播放，请再试一次');
   }
 
   return (

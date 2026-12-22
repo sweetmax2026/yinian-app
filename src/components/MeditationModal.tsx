@@ -7,9 +7,10 @@ import { methods } from '../store/settings';
 import type { MeditationMethod, MeditationMinutes, SoundMode } from '../types';
 import { BreathingFlower } from './BreathingFlower';
 
-export function MeditationModal({ minutes, method, soundMode, speed, returnLabel, onClose, onAwaken }: {
+export function MeditationModal({ minutes, method, openingPrompt, soundMode, speed, returnLabel, onClose, onAwaken }: {
   minutes: MeditationMinutes;
   method: MeditationMethod;
+  openingPrompt?: string;
   soundMode: SoundMode;
   speed: number;
   returnLabel: string;
@@ -38,7 +39,7 @@ export function MeditationModal({ minutes, method, soundMode, speed, returnLabel
 
     function save(at: number, showError: boolean) {
       const elapsed = Math.min(practiceMs, (at - startedAt) * speed - stages[3]);
-      if (recorded || elapsed <= 60_000) return;
+      if (recorded || elapsed < 60_000) return;
       recorded = true;
       void recordPractice('meditation', { method, seconds: Math.floor(elapsed / 1000) })
         .catch(() => { if (showError) setSaveFailed(true); });
@@ -133,7 +134,7 @@ export function MeditationModal({ minutes, method, soundMode, speed, returnLabel
       <div className="meditation-center" data-stage={frame.stage}>
         {breathStart !== undefined && <BreathingFlower startedAt={breathStart} speed={speed} />}
         <h1 ref={heading} tabIndex={-1}>{stageLabels[frame.stage]}</h1>
-        <p key={frame.cue} className="meditation-cue" aria-live="polite">{frame.cue}</p>
+        <p key={frame.cue} className="meditation-cue" aria-live="polite">{frame.stage === 0 && openingPrompt ? openingPrompt : frame.cue}</p>
         {frame.stage === 0 && <p>把手机轻轻放下，或把键盘推远一点。</p>}
         {frame.stage === 2 && <p>随花瓣慢吸慢呼，轻轻吐浊气三次。</p>}
         {frame.stage === 3 && (
