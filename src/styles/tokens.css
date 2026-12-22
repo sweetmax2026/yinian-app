@@ -1,0 +1,65 @@
+:root {
+  color-scheme: light;
+  --bg-page: #F7F5F0;
+  --bg-surface: #FCFBF8;
+  --bg-subtle: #EFECE5;
+  --border-hairline: rgba(31, 30, 28, 0.12);
+  --text-strong: #141311;
+  --text-primary: #1F1E1C;
+  --text-secondary: #595651;
+  --text-muted: #78746D;
+  --accent-ochre: #9A6B4C;
+  --accent-ochre-bg: rgba(154, 107, 76, 0.12);
+  --accent-celadon: #5F7A6E;
+  --celadon-ink: #425A4F;
+  --celadon-wash: #E8EEE7;
+  --ring-line: #B1BCAD;
+  --ring-wash: #DFE7DB;
+  --shadow: 0 14px 45px rgba(52, 43, 30, 0.10);
+  --font-serif: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  --nav-height: 62px;
+  --sidebar-width: 168px;
+}
+
+[data-theme="pureday"] {
+  --bg-page: #F2F4F1;
+  --bg-surface: #F9FBF8;
+  --bg-subtle: #E6EBE4;
+  --ring-wash: #DBE7DC;
+}
+
+[data-theme="meditation"],
+[data-theme="meditation-awaken"] {
+  color-scheme: dark;
+  --bg-page: #141413;
+  --bg-surface: #22221F;
+  --bg-subtle: #292923;
+  --border-hairline: rgba(235, 226, 209, 0.20);
+  --text-strong: #F2ECE1;
+  --text-primary: #DFDCD4;
+  --text-secondary: #B4AEA2;
+  --text-muted: #A7A095;
+  --accent-ochre: #C2926F;
+  --accent-ochre-bg: rgba(194, 146, 111, 0.16);
+  --accent-celadon: #9FB5A6;
+  --celadon-ink: #D5E2D6;
+  --celadon-wash: #343F36;
+  --ring-line: #58685A;
+  --ring-wash: #2E382F;
+  --shadow: 0 16px 50px rgba(0, 0, 0, 0.26);
+}
+
+[data-theme="meditation-awaken"] {
+  --bg-page: #24211E;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.74 .39' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='black' filter='url(%23grain)' d='M0 0h180v180H0z'/%3E%3C/svg%3E");
+}
