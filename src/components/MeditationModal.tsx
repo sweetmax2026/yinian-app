@@ -1,48 +1,112 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { cancelAwakenDoubleStrike, playAwakenDoubleStrike, playStrike, unlockAudio } from '../core/audioEngine';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { playAwakenDoubleStrike, playBreathStrike, playStrike, stopAudioPlayback, unlockAudio } from '../core/audioEngine';
 import { recordPractice } from '../core/db';
+import { getMeditationFrame, getMeditationStages, stageLabels } from '../core/meditation';
 import { wakeLock } from '../core/wakeLock';
 import { methods } from '../store/settings';
-import type { MeditationMethod, MeditationMinutes } from '../types';
+import type { MeditationMethod, MeditationMinutes, SoundMode } from '../types';
+import { BreathingFlower } from './BreathingFlower';
 
-const guidance: Record<MeditationMethod, string> = {
-  nose: '把注意轻轻放在鼻端，感受气息来去。',
-  breath_count: '随每一次呼气默数，从一数到十，再回到一。',
-  thoughts: '念头来了，轻轻看见它，让它自行过去。',
-};
-
-const awakenPrompts = ['轻轻动一动手指和脚趾。', '慢慢晃一晃肩膀。', '搓暖双手，轻覆眼睛。', '慢慢睁开眼睛。'];
-
-export function MeditationModal({ minutes, method, onClose, onAwaken }: {
+export function MeditationModal({ minutes, method, soundMode, speed, returnLabel, onClose, onAwaken }: {
   minutes: MeditationMinutes;
   method: MeditationMethod;
+  soundMode: SoundMode;
+  speed: number;
+  returnLabel: string;
   onClose: () => void;
   onAwaken: () => void;
 }) {
-  const [startedAt] = useState(Date.now);
-  const practiceDeadline = startedAt + minutes * 60_000;
-  const [remaining, setRemaining] = useState(minutes * 60);
-  const [awakeElapsed, setAwakeElapsed] = useState(0);
+  const [startedAt] = useState(() => performance.now());
+  const stages = useMemo(() => getMeditationStages(minutes), [minutes]);
+  const [frame, setFrame] = useState(() => getMeditationFrame(0, stages));
   const [holding, setHolding] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const [finished, setFinished] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const awakeAt = useRef<number | null>(null);
-  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hold = useRef<number | undefined>(undefined);
+  const finishEarly = useRef<() => void>(() => undefined);
+  const ignoreHoldRelease = useRef(false);
 
-  const awaken = useCallback(() => {
-    if (awakeAt.current !== null) return;
-    const now = Date.now();
-    awakeAt.current = now;
-    setRemaining(0);
-    onAwaken();
-    void playAwakenDoubleStrike();
-    const elapsedMs = Math.min(now, practiceDeadline) - startedAt;
-    if (elapsedMs > 60_000) {
-      void recordPractice('meditation', { method, seconds: Math.floor(elapsedMs / 1000) })
-        .catch(() => setSaveFailed(true));
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [frame.stage, frame.complete]);
+
+  useEffect(() => {
+    let timer: number;
+    let earlyAwakenAt: number | undefined;
+    let previousStage = -1;
+    let lastStrike = -1;
+    let recorded = false;
+    const practiceMs = stages[4] - stages[3];
+
+    function save(at: number, showError: boolean) {
+      const elapsed = Math.min(practiceMs, (at - startedAt) * speed - stages[3]);
+      if (recorded || elapsed <= 60_000) return;
+      recorded = true;
+      void recordPractice('meditation', { method, seconds: Math.floor(elapsed / 1000) })
+        .catch(() => { if (showError) setSaveFailed(true); });
     }
-  }, [method, onAwaken, practiceDeadline, startedAt]);
+
+    function tick() {
+      clearTimeout(timer);
+      if (document.visibilityState !== 'visible') return;
+      const now = performance.now();
+      const elapsed = earlyAwakenAt === undefined ? (now - startedAt) * speed : stages[4] + (now - earlyAwakenAt) * speed;
+      const current = getMeditationFrame(elapsed, stages);
+      if (previousStage !== current.stage) {
+        previousStage = current.stage;
+        if (current.stage === 4) {
+          stopAudioPlayback();
+          onAwaken();
+          save(earlyAwakenAt ?? now, true);
+        }
+      }
+      setFrame(current);
+      if (current.strike && current.eventAt !== lastStrike) {
+        lastStrike = current.eventAt;
+        // A throttled background tab rejoins the visual timeline without replaying missed strikes.
+        if (current.complete || elapsed - current.eventAt < 250 * speed) {
+          if (current.strike === 'double') void playAwakenDoubleStrike();
+          else if (current.strike === 'inhale' || current.strike === 'exhale') void playBreathStrike(current.strike === 'inhale');
+          else void playStrike();
+        }
+      }
+      if (!current.complete) {
+        const next = earlyAwakenAt === undefined
+          ? startedAt + current.nextAt / speed
+          : earlyAwakenAt + (current.nextAt - stages[4]) / speed;
+        timer = window.setTimeout(tick, Math.max(0, Math.ceil(next - performance.now())));
+      }
+    }
+
+    finishEarly.current = () => {
+      if (previousStage === 4) return;
+      clearTimeout(hold.current);
+      earlyAwakenAt = performance.now();
+      tick();
+    };
+
+    function onVisibilityChange() {
+      clearTimeout(timer);
+      if (document.visibilityState === 'visible') {
+        unlockAudio();
+        tick();
+      } else {
+        clearTimeout(hold.current);
+        setHolding(false);
+        stopAudioPlayback();
+      }
+    }
+
+    void wakeLock.acquire();
+    tick();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(hold.current);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stopAudioPlayback();
+      save(earlyAwakenAt ?? performance.now(), false);
+      void wakeLock.release();
+    };
+  }, [method, onAwaken, speed, stages, startedAt]);
 
   function cancelHold() {
     clearTimeout(hold.current);
@@ -50,76 +114,59 @@ export function MeditationModal({ minutes, method, onClose, onAwaken }: {
     setHolding(false);
   }
 
-  useEffect(() => {
-    heading.current?.focus();
-    void wakeLock.acquire();
-    return () => {
-      clearTimeout(hold.current);
-      cancelAwakenDoubleStrike();
-      void wakeLock.release();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (finished) return;
-    const tick = () => {
-      if (awakeAt.current !== null) {
-        const elapsed = Math.floor((Date.now() - awakeAt.current) / 1000);
-        setAwakeElapsed(elapsed);
-        if (elapsed >= 30) {
-          setFinished(true);
-          void playStrike();
-        }
-      } else {
-        const seconds = Math.max(0, Math.ceil((practiceDeadline - Date.now()) / 1000));
-        setRemaining(seconds);
-        if (seconds === 0) awaken();
-      }
-    };
-    const interval = setInterval(tick, 200);
-    return () => clearInterval(interval);
-  }, [awaken, finished, practiceDeadline]);
-
-  const isAwake = remaining === 0;
-  useEffect(() => {
-    if (isAwake) heading.current?.focus();
-  }, [isAwake]);
+  const isAwake = frame.stage === 4;
+  const breathStart = frame.stage === 2 || frame.stage === 3 ? startedAt + stages[frame.stage] / speed : undefined;
 
   return (
     <section className="meditation-view" onKeyDown={(event) => {
       if (event.key !== 'Escape') return;
       if (isAwake) onClose();
-      else { unlockAudio(); awaken(); }
+      else { unlockAudio(); finishEarly.current(); }
     }}>
-      <div className="meditation-center">
-        <div className="meditation-light" aria-hidden="true" />
-        <h1 ref={heading} tabIndex={-1}>{isAwake ? '善出定' : methods[method]}</h1>
-        <p aria-live="polite">{finished ? '带着这一点安静，回到日常。' : isAwake ? awakenPrompts[Math.min(3, Math.floor(awakeElapsed / 7.5))] : guidance[method]}</p>
-        {!isAwake && <span className="meditation-time" aria-label="静坐剩余时间">{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</span>}
+      <ol className="practice-stage" aria-label="小止观五阶段">
+        {stageLabels.map((label, index) => (
+          <li key={label} data-past={index < frame.stage} aria-current={index === frame.stage ? 'step' : undefined}>
+            <span className="sr-only">{label}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="meditation-center" data-stage={frame.stage}>
+        {breathStart !== undefined && <BreathingFlower startedAt={breathStart} speed={speed} />}
+        <h1 ref={heading} tabIndex={-1}>{stageLabels[frame.stage]}</h1>
+        <p key={frame.cue} className="meditation-cue" aria-live="polite">{frame.cue}</p>
+        {frame.stage === 0 && <p>把手机轻轻放下，或把键盘推远一点。</p>}
+        {frame.stage === 2 && <p>随花瓣慢吸慢呼，轻轻吐浊气三次。</p>}
+        {frame.stage === 3 && (
+          <>
+            <span className="breath-beat"><i key={frame.eventAt} className="beat-pulse" data-hit="true" />
+              {soundMode === 'glow' ? '微光随呼吸' : '木鱼随呼吸轻敲'} · 4 秒吸 / 6 秒呼
+            </span>
+            <span className="meditation-method">{methods[method]}</span>
+          </>
+        )}
         {saveFailed && <small role="status">这次静坐未能写入本机记录。</small>}
       </div>
-      {isAwake ? (
-        <button key="return" className="quiet-button" type="button" onClick={onClose}>{finished ? '回到当下' : '现在回到当下'}</button>
-      ) : (
-        <button
-          key="hold"
-          type="button"
-          className="quiet-button hold-exit"
-          data-holding={holding}
+      {frame.complete ? (
+        <button key="return" className="quiet-button" type="button"
+          onPointerDown={() => { ignoreHoldRelease.current = false; }}
+          onClick={(event) => { if (!ignoreHoldRelease.current || event.detail === 0) onClose(); }}>{returnLabel}</button>
+      ) : isAwake ? <div className="hold-exit" aria-hidden="true" /> : (
+        <button key="hold" type="button" className="hold-exit" data-holding={holding}
           onPointerDown={(event) => {
             if (!event.isPrimary || event.button !== 0) return;
             event.currentTarget.setPointerCapture(event.pointerId);
             unlockAudio();
             setHolding(true);
-            hold.current = setTimeout(awaken, 2000);
+            hold.current = window.setTimeout(() => {
+              ignoreHoldRelease.current = true;
+              finishEarly.current();
+            }, 2000);
           }}
-          onPointerUp={cancelHold}
-          onPointerCancel={cancelHold}
-          onLostPointerCapture={cancelHold}
+          onPointerUp={cancelHold} onPointerCancel={cancelHold} onLostPointerCapture={cancelHold}
           onContextMenu={(event) => event.preventDefault()}
-          onClick={(event) => { if (event.detail === 0) { unlockAudio(); awaken(); } }}
-        >
-          长按 2 秒，结束静坐
+          onClick={(event) => { if (event.detail === 0) { unlockAudio(); finishEarly.current(); } }}>
+          <span aria-hidden="true" className="hold-bar" />
+          长按底部 2 秒提前结束
         </button>
       )}
     </section>

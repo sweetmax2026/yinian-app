@@ -1,6 +1,6 @@
 export type MeditationMethod = 'nose' | 'breath_count' | 'thoughts';
 export type MeditationMinutes = 3 | 5 | 10 | 15;
-export type Theme = 'paper' | 'pureday' | 'meditation' | 'meditation-awaken';
+export type Theme = 'paper' | 'celadon' | 'ink';
 export type SoundMode = 'muyu' | 'glow';
 export type Tab = 'now' | 'scripture' | 'pureday' | 'trace';
 

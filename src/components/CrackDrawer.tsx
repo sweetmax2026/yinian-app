@@ -1,124 +1,124 @@
-import { useEffect, useRef, useState } from 'react';
-import { recordPractice } from '../core/db';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { playStrike, unlockAudio } from '../core/audioEngine';
+import { recordCrack } from '../core/db';
+import { moods, prayerDescriptions, prayerLabels, prayers, type ConfessionDetails, type Mood, type Prayer } from '../core/prayers';
+import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
 
-const triggers = ['任务卡壳', '无聊手痒', '怕漏消息', '情绪烦躁', '习惯反射'] as const;
-const choices = {
-  return: '冲动散了，回去做事',
-  look: '我清醒地决定去看一眼',
-} as const;
-const seconds = 30;
+const PrayerPanel = lazy(() => import('./PrayerPanel'));
+const countdown = 30;
 
-export function CrackDrawer({ onClose }: { onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const decisionHeading = useRef<HTMLHeadingElement>(null);
-  const feedbackHeading = useRef<HTMLHeadingElement>(null);
-  const [remaining, setRemaining] = useState(seconds);
-  const [trigger, setTrigger] = useState<(typeof triggers)[number]>();
-  const [saved, setSaved] = useState<boolean>();
-  const recording = useRef(false);
-  const decided = remaining === 0;
-
-  useEffect(() => {
-    const panel = dialog.current!;
-    const opener = document.activeElement;
-    panel.showModal();
-    const priorOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      panel.close();
-      document.body.style.overflow = priorOverflow;
-      if (opener instanceof HTMLElement) opener.focus();
-    };
-  }, []);
+export function CrackDrawer({ dharmaName, onClose }: { dharmaName: string; onClose: () => void }) {
+  const [remaining, setRemaining] = useState(countdown);
+  const [mood, setMood] = useState<Mood>();
+  const [note, setNote] = useState('');
+  const [prayer, setPrayer] = useState<Prayer>();
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const busy = useRef(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  const deadline = useRef(Date.now() + countdown * 1000);
+  const inPrayer = prayer !== undefined && !saved;
 
   useEffect(() => {
-    if (decided) {
-      decisionHeading.current?.focus();
-      return;
-    }
-    const deadline = Date.now() + seconds * 1000;
-    const interval = window.setInterval(() => {
-      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    if (inPrayer || saved) return;
+    function tick() {
+      const left = Math.max(0, Math.ceil((deadline.current - Date.now()) / 1000));
       setRemaining(left);
-      if (left === 0) clearInterval(interval);
-    }, 100);
-    return () => clearInterval(interval);
-  }, [decided]);
+      if (!left) clearInterval(timer);
+    }
+    const timer = window.setInterval(tick, 150);
+    tick();
+    return () => clearInterval(timer);
+  }, [inPrayer, saved]);
 
-  useEffect(() => {
-    if (saved !== undefined) feedbackHeading.current?.focus();
-  }, [saved]);
+  useLayoutEffect(() => { title.current?.focus({ preventScroll: true }); }, [inPrayer, saved]);
 
-  async function choose(choice: keyof typeof choices) {
-    if (recording.current) return;
-    recording.current = true;
+  function dismiss() {
+    if (busy.current) return;
+    if (inPrayer) setPrayer(undefined);
+    else onClose();
+  }
+
+  async function save(selected: Prayer | 'note', details?: ConfessionDetails) {
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    setSaveFailed(false);
+    if (selected !== 'note') unlockAudio();
+
     try {
-      await recordPractice('crack', { trigger: trigger ?? null, choice });
+      await recordCrack({
+        mood: mood ?? null,
+        note: note.trim(),
+        prayer: selected,
+        ...(selected !== 'note' && { dharmaName }),
+        ...(details && { confession: details }),
+      });
+      if (selected !== 'note') void playStrike();
       setSaved(true);
     } catch {
-      setSaved(false);
+      setSaveFailed(true);
+    } finally {
+      busy.current = false;
+      setSaving(false);
     }
   }
 
+  const suggested = moods.find((item) => item.label === mood)?.prayer;
+
   return (
-    <dialog
-      ref={dialog}
-      className="crack-drawer"
-      aria-labelledby="crack-title"
-      onCancel={(event) => { event.preventDefault(); onClose(); }}
-      onClick={(event) => {
-        if (event.target !== event.currentTarget) return;
-        const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
-        if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) onClose();
-      }}
-    >
-      <div className="drawer-inner">
-        <button type="button" className="icon-button drawer-close" onClick={onClose} aria-label="关闭裂缝"><Icon name="close" /></button>
-        {saved !== undefined ? (
+    <BottomSheet className={inPrayer ? 'crack-drawer prayer-dialog' : 'crack-drawer'} titleId="crack-title" onDismiss={dismiss}>
+      <div className="sheet-content crack-flow">
+        {!inPrayer && <div className="sheet-handle" aria-hidden="true" />}
+        <header className="sheet-heading">
+          <h2 id="crack-title" ref={title} data-sheet-focus tabIndex={-1}>{saved ? '已存入心迹' : inPrayer ? '静心默念' : '30 秒静观裂缝'}</h2>
+          <button type="button" className="icon-button" onClick={dismiss} disabled={saving} aria-label={inPrayer ? '返回静观记录' : '关闭静观裂缝'}>
+            <Icon name={inPrayer ? 'arrow' : 'close'} className={inPrayer ? 'back-icon' : undefined} />
+          </button>
+        </header>
+        {saved ? (
           <div className="crack-feedback">
-            <Icon name="pureday" />
-            <h2 id="crack-title" ref={feedbackHeading} tabIndex={-1}>你给自己留了一点空隙</h2>
-            {saved === false && <p role="status">这一刻未能写入本机记录。</p>}
-            <button className="quiet-button" type="button" onClick={onClose}>回到当下</button>
+            <p>这一念，已为自己留存。</p>
+            <a href="#trace" className="quiet-button" onClick={onClose}>查看心迹</a>
           </div>
+        ) : inPrayer ? (
+          <Suspense fallback={<p role="status">正在打开祈祷词…</p>}>
+            <PrayerPanel initialPrayer={prayer} dharmaName={dharmaName} saving={saving} onSave={(selected, details) => void save(selected, details)} />
+          </Suspense>
         ) : (
           <>
-            <h2 id="crack-title">30 秒裂缝</h2>
-            <div className="crack-clock" aria-label={`剩余 ${remaining} 秒`}>
-              <svg viewBox="0 0 104 104" aria-hidden="true">
-                <circle cx="52" cy="52" r="47" />
-                <circle className="clock-progress" cx="52" cy="52" r="47" pathLength="30" strokeDasharray={`${remaining} 30`} />
-              </svg>
-              <span aria-hidden="true">{String(remaining).padStart(2, '0')}<small>秒</small></span>
+            <div className="crack-timer-card">
+              <div className="crack-clock" aria-label={`剩余 ${remaining} 秒`}>
+                <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" />
+                  <circle className="clock-progress" cx="32" cy="32" r="28" pathLength="30" strokeDasharray={`${remaining} 30`} /></svg>
+                <span aria-hidden="true">{remaining}<small>秒</small></span>
+              </div>
+              <div><strong>深吸一口气，不急着反应</strong><p>看清升起的念头，再决定如何转化</p></div>
             </div>
-            {decided ? (
-              <>
-                <h3 ref={decisionHeading} tabIndex={-1}>现在，你想怎么做？</h3>
-                <div className="crack-choices">
-                  <button type="button" onClick={() => void choose('return')}>{choices.return}</button>
-                  <button type="button" onClick={() => void choose('look')}>{choices.look}</button>
-                </div>
-              </>
-            ) : (
-              <>
-                <fieldset className="crack-triggers">
-                  <legend>刚刚是什么让你停了下来？</legend>
-                  <div className="trigger-list">
-                    {triggers.map((item) => (
-                      <label key={item}>
-                        <input type="radio" name="crack-trigger" checked={trigger === item} onChange={() => setTrigger(item)} />
-                        <span>{item}</span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-                <button type="button" className="quiet-button" onClick={() => setRemaining(0)}>我清醒了 <Icon name="arrow" /></button>
-              </>
-            )}
+            <fieldset className="mood-options">
+              <legend>此刻升起什么？</legend>
+              <div className="mood-chips">
+                {moods.map(({ label }) => <button key={label} type="button" aria-pressed={mood === label}
+                  onClick={() => setMood((current) => current === label ? undefined : label)}>{label}</button>)}
+              </div>
+            </fieldset>
+            <textarea className="crack-note" aria-label="记一句此刻发生的事或念头"
+              placeholder="手动记一句此刻发生的事或念头…" value={note} onChange={(event) => setNote(event.target.value)} />
+            <section className="prayer-entries" aria-label="选择祈祷">
+              {prayers.map((item) => (
+                <button key={item} type="button" onClick={() => setPrayer(item)} disabled={saving} className="prayer-entry" data-suggested={suggested === item}>
+                  <span><strong>{prayerLabels[item]}</strong><small>{prayerDescriptions[item]}</small></span>
+                  <Icon name="forward" />
+                </button>
+              ))}
+            </section>
+            <button type="button" className="just-save" disabled={saving} onClick={() => void save('note')}>暂不祈祷，仅将此刻记录存入心迹</button>
           </>
         )}
+        {saveFailed && <p className="save-status" role="status">这次没有写入心迹，可以再保存一次。</p>}
       </div>
-    </dialog>
+    </BottomSheet>
   );
 }

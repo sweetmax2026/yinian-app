@@ -22,6 +22,7 @@ let resume: Promise<void> | undefined;
 let awakenTimer: ReturnType<typeof setTimeout> | undefined;
 let playbackGeneration = 0;
 const activeSources = new Set<AudioBufferSourceNode>();
+const pendingResumes = new Set<() => void>();
 
 type AudioWindow = Window & { webkitAudioContext?: typeof AudioContext };
 
@@ -68,11 +69,29 @@ export function cancelAwakenDoubleStrike() {
 export function setAudioMode(next: SoundMode) {
   if (mode === next) return;
   mode = next;
+  stopAudioPlayback();
+}
+
+export function stopAudioPlayback() {
   playbackGeneration++;
   cancelAwakenDoubleStrike();
+  for (const cancel of pendingResumes) cancel();
   element?.pause();
   for (const source of activeSources) source.stop();
   activeSources.clear();
+}
+
+function waitForResume(resumeRequest: Promise<void>) {
+  return new Promise<void>((resolve) => {
+    const finish = () => {
+      clearTimeout(timeout);
+      pendingResumes.delete(finish);
+      resolve();
+    };
+    const timeout = setTimeout(finish, 300);
+    pendingResumes.add(finish);
+    void resumeRequest.then(finish);
+  });
 }
 
 function playBuffer(audioContext: AudioContext, decoded: AudioBuffer, volume: number, rate: number, warm: boolean) {
@@ -114,7 +133,7 @@ export async function playStrike(options: StrikeOptions = {}): Promise<StrikeRes
   if (context && buffer) {
     if (context.state !== 'running' && resume) {
       // A resume can remain pending when playback has no user activation.
-      await Promise.race([resume, new Promise<void>((resolve) => setTimeout(resolve, 300))]);
+      await waitForResume(resume);
     }
     if (generation !== playbackGeneration) return 'cancelled';
     if (context.state === 'running') {
@@ -148,4 +167,8 @@ export function playAwakenDoubleStrike() {
     void playStrike({ volume: 0.75 });
   }, 1500);
   return first;
+}
+
+export function playBreathStrike(inhale: boolean) {
+  return playStrike(inhale ? { volume: 0.48, rate: 0.88 } : { volume: 0.72, rate: 0.84 });
 }
