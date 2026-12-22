@@ -4,7 +4,7 @@ import { MeditationSettingsSheet } from '../components/MeditationSettingsSheet';
 import { ThemeButton } from '../components/ThemeButton';
 import { CrackDrawer } from '../components/CrackDrawer';
 import { Icon } from '../components/Icon';
-import { playStrike, setAudioMode, unlockAudio } from '../core/audioEngine';
+import { playStrike, setAudioMode, strikeErrorMessage, unlockAudio } from '../core/audioEngine';
 import type { getDayInfo } from '../core/lunar';
 import { methods, type Settings } from '../store/settings';
 
@@ -17,6 +17,7 @@ export function NowPage({ day, settings, onStart, restoreFocus }: {
   const [crackOpen, setCrackOpen] = useState(false);
   const [audioMessage, setAudioMessage] = useState('');
   const startButton = useRef<HTMLButtonElement>(null);
+  const soundRequest = useRef(0);
   const [configOpen, setConfigOpen] = useState(false);
   const { soundMode, changeSoundMode, theme, cycleTheme, minutes, method, dharmaName } = settings;
 
@@ -38,13 +39,12 @@ export function NowPage({ day, settings, onStart, restoreFocus }: {
 
   async function toggleSound() {
     const next = soundMode === 'muyu' ? 'glow' : 'muyu';
+    const request = ++soundRequest.current;
     setAudioMessage('');
     setAudioMode(next);
     changeSoundMode(next);
-    if (next === 'muyu') unlockAudio();
-    const result = await playStrike();
-    if (result === 'unavailable') setAudioMessage('木鱼音频暂不可用');
-    if (result === 'blocked') setAudioMessage('浏览器拦截了播放，请再试一次');
+    const result = await playStrike({ gesture: true });
+    if (request === soundRequest.current) setAudioMessage(strikeErrorMessage(result));
   }
 
   return (

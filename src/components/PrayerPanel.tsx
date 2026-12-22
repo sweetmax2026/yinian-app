@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import '@fontsource/noto-serif-sc/400.css';
-import { playStrike, unlockAudio } from '../core/audioEngine';
+import { playStrike } from '../core/audioEngine';
 import { confessionText, getPrayerVerses, prayerLabels, prayers, type ConfessionDetails, type Prayer } from '../core/prayers';
 
 function VerseBlock({ number, label, children }: { number: number; label: string; children: ReactNode }) {
@@ -27,10 +27,9 @@ export default function PrayerPanel({ initialPrayer, dharmaName, saving, onSave 
 
   function chant() {
     if (count.current === 3) return;
-    unlockAudio();
     count.current++;
     setChantCount(count.current);
-    void playStrike();
+    void playStrike({ gesture: true });
   }
 
   const isConfession = prayer === 'confession';

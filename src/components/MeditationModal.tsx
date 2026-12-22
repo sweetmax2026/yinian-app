@@ -87,12 +87,10 @@ export function MeditationModal({ minutes, method, openingPrompt, soundMode, spe
     function onVisibilityChange() {
       clearTimeout(timer);
       if (document.visibilityState === 'visible') {
-        unlockAudio();
         tick();
       } else {
         clearTimeout(hold.current);
         setHolding(false);
-        stopAudioPlayback();
       }
     }
 

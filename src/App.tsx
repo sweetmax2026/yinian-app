@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } fro
 import { AmbientGlow } from './components/AmbientGlow';
 import { AppLayout, tabs } from './components/Layout/AppLayout';
 import { MeditationModal } from './components/MeditationModal';
-import { preloadAudio, setAudioMode, setAudioVolume, unlockAudio } from './core/audioEngine';
+import { preloadAudio, resumeForegroundAudio, setAudioMode, setAudioVolume, stopAudioPlayback, unlockAudio } from './core/audioEngine';
 import { db } from './core/db';
 import { getDayInfo } from './core/lunar';
 import { loadCatalog, nextActiveBook } from './core/scriptures';
@@ -32,23 +32,31 @@ export function App() {
   const day = getDayInfo(currentDate, settings.purePresets, settings.pureDates);
   const activeTheme = meditation ? (meditation.awake ? 'meditation-awaken' : 'meditation') : theme;
 
+  useLayoutEffect(() => { setAudioMode(soundMode); }, [soundMode]);
+  useLayoutEffect(() => { setAudioVolume(settings.volume); }, [settings.volume]);
+
   useEffect(() => {
     void preloadAudio();
-    const firstGesture = () => {
-      unlockAudio();
-      window.removeEventListener('click', firstGesture, true);
-      window.removeEventListener('keydown', firstGesture, true);
-    };
-    window.addEventListener('click', firstGesture, true);
-    window.addEventListener('keydown', firstGesture, true);
+    const gestureEvents = ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'] as const;
+    function onGesture(event: Event) {
+      if (!event.isTrusted) return;
+      // Safari may not grant transient activation until touchend or click.
+      if (event.type === 'touchstart' || ('pointerType' in event && event.pointerType === 'touch' && event.type === 'pointerdown')) {
+        resumeForegroundAudio();
+      } else unlockAudio();
+    }
+    function onVisibilityChange() {
+      if (document.visibilityState === 'visible') resumeForegroundAudio();
+      else stopAudioPlayback();
+    }
+    for (const event of gestureEvents) window.addEventListener(event, onGesture, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
-      window.removeEventListener('click', firstGesture, true);
-      window.removeEventListener('keydown', firstGesture, true);
+      for (const event of gestureEvents) window.removeEventListener(event, onGesture, true);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stopAudioPlayback();
     };
   }, []);
-
-  useEffect(() => { setAudioMode(soundMode); }, [soundMode]);
-  useEffect(() => { setAudioVolume(settings.volume); }, [settings.volume]);
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = activeTheme;

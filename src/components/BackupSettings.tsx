@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { playStrike, setAudioVolume, unlockAudio } from '../core/audioEngine';
+import { playStrike, setAudioVolume, strikeErrorMessage } from '../core/audioEngine';
 import { exportBackup, parseBackup, restoreBackup } from '../core/backup';
 import { getDayInfo } from '../core/lunar';
 import { buildLabel, refreshApp } from '../core/pwa';
@@ -11,6 +11,8 @@ export function BackupSettings({ settings }: { settings: Settings }) {
   const [working, setWorking] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [updateMessage, setUpdateMessage] = useState('');
+  const [audioMessage, setAudioMessage] = useState('');
+  const previewRequest = useRef(0);
   const input = useRef<HTMLInputElement>(null);
 
   async function download() {
@@ -61,6 +63,14 @@ export function BackupSettings({ settings }: { settings: Settings }) {
     }
   }
 
+  async function previewAudio() {
+    const request = ++previewRequest.current;
+    setAudioMessage('');
+    setAudioVolume(settings.volume);
+    const result = await playStrike({ preview: true, gesture: true });
+    if (request === previewRequest.current) setAudioMessage(strikeErrorMessage(result));
+  }
+
   return (
     <section className="trace-section" aria-labelledby="trace-settings-title">
       <h2 id="trace-settings-title">设置</h2>
@@ -75,8 +85,9 @@ export function BackupSettings({ settings }: { settings: Settings }) {
               settings.setVolume(volume);
             }} />
           </label>
-          <button type="button" className="quiet-button" onClick={() => { unlockAudio(); void playStrike(); }}>试音</button>
+          <button type="button" className="quiet-button" onClick={() => void previewAudio()}>试音</button>
         </div>
+        {audioMessage && <small role="status">{audioMessage}</small>}
         <label className="debug-setting"><span>止观 5x 调试加速</span>
           <input type="checkbox" role="switch" checked={settings.debugFast} onChange={(event) => settings.changeDebugFast(event.target.checked)} />
         </label>
