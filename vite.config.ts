@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'prompt',
+        registerType: 'autoUpdate',
         manifest: {
           id: base,
           name: '一念 · 日常修心',
@@ -39,7 +39,9 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          skipWaiting: true,
           clientsClaim: true,
+          cleanupOutdatedCaches: true,
           globPatterns: ['**/*.{html,js,css,svg,png,mp3,woff2}', 'data/scriptures/*.json'],
         },
       }),

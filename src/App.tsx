@@ -7,12 +7,12 @@ import { db } from './core/db';
 import { getDayInfo } from './core/lunar';
 import { loadCatalog, nextActiveBook } from './core/scriptures';
 import { NowPage } from './pages/NowPage';
+import { ReaderPage, ReaderErrorBoundary } from './pages/ReaderPage';
 import { ScripturePage } from './pages/ScripturePage';
 import { TracePage } from './pages/TracePage';
 import { useSettings } from './store/settings';
 import type { MeditationMinutes, ScriptureSection, Tab } from './types';
 
-const ReaderPage = lazy(() => import('./pages/ReaderPage'));
 const PureDayPage = lazy(() => import('./pages/PureDayPage'));
 
 function readTab(): Tab {
@@ -128,11 +128,11 @@ export function App() {
         )}
         {reader && (
           <div hidden={Boolean(meditation)}>
-            <Suspense fallback={<p className="secondary-page" role="status">正在打开经文…</p>}>
-              <ReaderPage key={reader} bookId={reader} settings={settings} backLabel={tab === 'pureday' ? '返回清净' : '返回经卷'}
+            <ReaderErrorBoundary key={reader} onClose={() => setReader(undefined)}>
+              <ReaderPage bookId={reader} settings={settings} backLabel={tab === 'pureday' ? '返回清净' : '返回经卷'}
                 onClose={() => setReader(undefined)} onStop={() => { setReader(undefined); location.hash = 'now'; }}
                 onMeditate={(practice) => { unlockAudio(); setMeditation({ minutes: settings.minutes, awake: false, practice }); window.scrollTo(0, 0); }} />
-            </Suspense>
+            </ReaderErrorBoundary>
           </div>
         )}
         {!meditation && !reader && (

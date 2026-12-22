@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Component, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import '@fontsource/noto-serif-sc/400.css';
 import { playStrike, unlockAudio } from '../core/audioEngine';
 import { completeSection, db, updateReadingNote } from '../core/db';
@@ -9,7 +9,33 @@ import type { ScriptureSection } from '../types';
 import { Icon } from '../components/Icon';
 import { BottomSheet } from '../components/BottomSheet';
 
-export default function ReaderPage({ bookId, settings, backLabel, onClose, onStop, onMeditate }: {
+function ReaderFailure({ onRetry, onClose }: { onRetry: () => void; onClose: () => void }) {
+  return <div className="page-card glass reader-failure">
+    <p role="alert">暂时无法打开经文。可以重试，或返回上一页。</p>
+    <div className="reader-actions">
+      <button className="quiet-button" type="button" onClick={onRetry}>重试</button>
+      <button className="quiet-button" type="button" onClick={onClose}>返回上一页</button>
+    </div>
+  </div>;
+}
+
+export class ReaderErrorBoundary extends Component<{ children: ReactNode; onClose: () => void }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return <section className="secondary-page reader-page">
+      <h1>经文</h1>
+      <ReaderFailure onRetry={() => this.setState({ failed: false })} onClose={this.props.onClose} />
+    </section>;
+  }
+}
+
+export function ReaderPage({ bookId, settings, backLabel, onClose, onStop, onMeditate }: {
   bookId: string;
   settings: Settings;
   backLabel: string;
@@ -20,6 +46,7 @@ export default function ReaderPage({ bookId, settings, backLabel, onClose, onSto
   const [book, setBook] = useState<ScriptureBook>();
   const [index, setIndex] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState('');
   const [directory, setDirectory] = useState(false);
   const [panel, setPanel] = useState<{ paragraph: number; word?: string }>();
@@ -33,18 +60,41 @@ export default function ReaderPage({ bookId, settings, backLabel, onClose, onSto
   const { data: notes } = useLiveData(notesQuery);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 12_000);
     let active = true;
     window.scrollTo(0, 0);
-    Promise.all([loadScripture(bookId), db.scriptureProgress.get(bookId)]).then(([source, progress]) => {
+    // Give saved progress time to load without making text depend on the local database.
+    let progressTimeout: number;
+    const progress: Promise<string[]> = db.scriptureProgress.get(bookId)
+      .then((saved): string[] => Array.isArray(saved?.completed) ? saved.completed : [])
+      .catch((): string[] => []);
+    const initialProgress: Promise<string[]> = Promise.race([progress, new Promise<string[]>(resolve => {
+      progressTimeout = window.setTimeout(() => resolve([]), 400);
+    })]);
+    void progress.then(completed => {
+      window.clearTimeout(progressTimeout);
+      if (active) setSaved(completed);
+    });
+    void Promise.all([loadScripture(bookId, controller.signal), initialProgress]).then(([source, completed]) => {
       if (!active) return;
-      const previous = progress?.completed ?? [];
-      const next = source.sections.findIndex((part) => !previous.includes(part.id));
-      setSaved(previous);
+      const next = source.sections.findIndex(part => !completed.includes(part.id));
       setIndex(next < 0 ? 0 : next);
       setBook(source);
-    }).catch(() => { if (active) setFailed(true); });
-    return () => { active = false; };
-  }, [bookId]);
+    }).catch(() => { if (active) setFailed(true); })
+      .finally(() => window.clearTimeout(timeout));
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      window.clearTimeout(progressTimeout);
+      controller.abort();
+    };
+  }, [bookId, attempt]);
+
+  function retry() {
+    setFailed(false);
+    setAttempt(current => current + 1);
+  }
 
   function openSection(next: number) {
     setIndex(next);
@@ -100,7 +150,7 @@ export default function ReaderPage({ bookId, settings, backLabel, onClose, onSto
           {book && <button className="quiet-button" type="button" onClick={() => setDirectory(true)}>目录</button>}
         </div>
       </header>
-      {failed && <p role="status">这部经卷暂不可用。</p>}
+      {failed && <ReaderFailure onRetry={retry} onClose={onClose} />}
       {!book && !failed && <p role="status">正在打开经卷…</p>}
       {section && (
         <>
