@@ -135,3 +135,7 @@
 .private-disclosure summary { font-size: var(--font-size-control); }
 .trace-settings .volume-setting { display: grid; width: 100%; align-items: end; grid-template-columns: minmax(0,1fr) auto; gap: 9px; }
 .trace-settings input[type="range"] { padding: 0; accent-color: var(--accent-ochre); }
+
+.trace-version { color: var(--text-secondary); }
+.trace-version .quiet-button { min-height: 36px; }
+.trace-version [role="status"] { flex-basis: 100%; }

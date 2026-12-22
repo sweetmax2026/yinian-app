@@ -2,12 +2,15 @@ import { useRef, useState } from 'react';
 import { playStrike, setAudioVolume, unlockAudio } from '../core/audioEngine';
 import { exportBackup, parseBackup, restoreBackup } from '../core/backup';
 import { getDayInfo } from '../core/lunar';
+import { buildLabel, refreshApp } from '../core/pwa';
 import type { Settings } from '../store/settings';
 
 export function BackupSettings({ settings }: { settings: Settings }) {
   const [message, setMessage] = useState('');
   const [candidate, setCandidate] = useState<ReturnType<typeof parseBackup>>();
   const [working, setWorking] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [updateMessage, setUpdateMessage] = useState('');
   const input = useRef<HTMLInputElement>(null);
 
   async function download() {
@@ -45,6 +48,17 @@ export function BackupSettings({ settings }: { settings: Settings }) {
       setMessage('已恢复修习记录、笔记、经卷进度与设置。');
     } catch { setMessage('恢复未完成，可以再次尝试。'); }
     finally { setWorking(false); }
+  }
+
+  async function checkUpdate() {
+    setRefreshing(true);
+    setUpdateMessage('');
+    try {
+      await refreshApp();
+    } catch {
+      setRefreshing(false);
+      setUpdateMessage(navigator.onLine ? '暂时无法更新，可以稍后再试。' : '目前离线，联网后可以再试。');
+    }
   }
 
   return (
@@ -87,6 +101,13 @@ export function BackupSettings({ settings }: { settings: Settings }) {
           </div>
         </>}
         {message && <p role="status">{message}</p>}
+      </div>
+      <div className="phase-row trace-version">
+        <small>版本 {buildLabel}</small>
+        <button type="button" className="quiet-button" disabled={working || refreshing} onClick={() => void checkUpdate()}>
+          {refreshing ? '正在检查…' : '检查更新并刷新'}
+        </button>
+        {updateMessage && <small role="status">{updateMessage}</small>}
       </div>
     </section>
   );

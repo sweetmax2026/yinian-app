@@ -22,6 +22,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        injectRegister: null,
         manifest: {
           id: base,
           name: '一念 · 日常修心',
